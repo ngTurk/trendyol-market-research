@@ -9,7 +9,6 @@ next-env.d.ts
 dev.db
 dev.db-journal
 data/
-exports/
 
 .DS_Store
 tsconfig.tsbuildinfo
