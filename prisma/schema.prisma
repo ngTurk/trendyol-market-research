@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Keyword {
+  id             String    @id @default(cuid())
+  value          String    @unique
+  enabled        Boolean   @default(true)
+  group          String?
+  maxResults     Int       @default(100)
+  createdAt      DateTime  @default(now())
+  lastAnalyzedAt DateTime?
+
+  observations SearchObservation[]
+}
+
+model Product {
+  id                String   @id @default(cuid())
+  externalProductId String   @unique
+  name              String
+  url               String
+  brand             String?
+  categoryId        String?
+  categoryName      String?
+  sellerId          String?
+  firstSeenAt       DateTime @default(now())
+
+  seller         Seller?             @relation(fields: [sellerId], references: [id])
+  snapshots      ProductSnapshot[]
+  observations   SearchObservation[]
+  classification Classification?
+}
+
+model Seller {
+  id               String  @id @default(cuid())
+  externalSellerId String  @unique
+  name             String?
+  officialName     String?
+  url              String?
+
+  products  Product[]
+  snapshots SellerSnapshot[]
+}
+
+model AnalysisRun {
+  id                 String    @id @default(cuid())
+  startedAt          DateTime  @default(now())
+  completedAt        DateTime?
+  status             String // running | completed | completed_with_warnings | failed
+  keywordCount       Int
+  successfulKeywords Int       @default(0)
+  failedKeywords     Int       @default(0)
+  resultCount        Int       @default(0)
+  uniqueProductCount Int       @default(0)
+  uniqueSellerCount  Int       @default(0)
+  excelPath          String?
+  currentKeyword     String?
+
+  errors           CollectionError[]
+  observations     SearchObservation[]
+  productSnapshots ProductSnapshot[]
+  sellerSnapshots  SellerSnapshot[]
+  logs             AnalysisLog[]
+}
+
+model AnalysisLog {
+  id            String   @id @default(cuid())
+  analysisRunId String
+  level         String // info | warn | error
+  message       String
+  createdAt     DateTime @default(now())
+
+  analysisRun AnalysisRun @relation(fields: [analysisRunId], references: [id])
+
+  @@index([analysisRunId])
+}
+
+model SearchObservation {
+  id            String   @id @default(cuid())
+  analysisRunId String
+  keywordId     String
+  productId     String
+  rank          Int
+  page          Int
+  position      Int
+  sponsored     Boolean?
+  price         Float?
+  rating        Float?
+  reviewCount   Int?
+  collectedAt   DateTime @default(now())
+
+  analysisRun AnalysisRun @relation(fields: [analysisRunId], references: [id])
+  keyword     Keyword     @relation(fields: [keywordId], references: [id])
+  product     Product     @relation(fields: [productId], references: [id])
+
+  @@index([analysisRunId, keywordId])
+  @@index([productId])
+}
+
+model ProductSnapshot {
+  id                 String   @id @default(cuid())
+  productId          String
+  analysisRunId      String
+  currentPrice       Float?
+  originalPrice      Float?
+  discountPercent    Float?
+  rating             Float?
+  reviewCount        Int?
+  favoriteCount      Int?
+  variantCount       Int?
+  sponsoredCount     Int      @default(0)
+  bestRank           Int?
+  keywordAppearances Int      @default(0)
+  mainImageUrl       String?
+  rawJson            String?
+  collectedAt        DateTime @default(now())
+
+  product     Product     @relation(fields: [productId], references: [id])
+  analysisRun AnalysisRun @relation(fields: [analysisRunId], references: [id])
+
+  @@index([productId, analysisRunId])
+}
+
+model SellerSnapshot {
+  id                     String   @id @default(cuid())
+  sellerId               String
+  analysisRunId          String
+  rating                 Float?
+  productsSeenInAnalysis Int      @default(0)
+  collectedAt            DateTime @default(now())
+
+  seller      Seller      @relation(fields: [sellerId], references: [id])
+  analysisRun AnalysisRun @relation(fields: [analysisRunId], references: [id])
+}
+
+model Classification {
+  id                     String   @id @default(cuid())
+  productId              String   @unique
+  category               String?
+  theme                  String?
+  subtheme               String?
+  audience               String?
+  occasion               String?
+  personalized           Boolean?
+  classificationSource   String
+  classificationModel    String?
+  classificationVersion  String?
+  createdAt              DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id])
+}
+
+model CollectionError {
+  id            String   @id @default(cuid())
+  analysisRunId String
+  keywordValue  String
+  reason        String
+  createdAt     DateTime @default(now())
+
+  analysisRun AnalysisRun @relation(fields: [analysisRunId], references: [id])
+}
